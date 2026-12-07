@@ -611,6 +611,37 @@
       resolveEntity(enemy);
       if (enemy.type === "brawler" && distance(enemy, p) < enemy.r + p.r) hurtPlayer(8 * dt, enemy.x, enemy.y);
     }
+    for (let i = 0; i < state.enemies.length; i++) {
+      for (let j = i + 1; j < state.enemies.length; j++) {
+        resolveCircleCollision(state.enemies[i], state.enemies[j]);
+      }
+      resolveCircleCollision(p, state.enemies[i]);
+      resolveEntity(p);
+      resolveEntity(state.enemies[i]);
+    }
+  }
+
+  function resolveCircleCollision(a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distanceBetween = Math.hypot(dx, dy);
+    const overlap = a.r + b.r - distanceBetween;
+    if (overlap <= 0) return;
+    const nx = distanceBetween > 0 ? dx / distanceBetween : 1;
+    const ny = distanceBetween > 0 ? dy / distanceBetween : 0;
+    const separation = overlap * .5;
+    a.x -= nx * separation;
+    a.y -= ny * separation;
+    b.x += nx * separation;
+    b.y += ny * separation;
+    const closingSpeed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (closingSpeed < 0) {
+      const impulse = closingSpeed * .5;
+      a.vx += nx * impulse;
+      a.vy += ny * impulse;
+      b.vx -= nx * impulse;
+      b.vy -= ny * impulse;
+    }
   }
 
   function angleDiff(a, b) {
