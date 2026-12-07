@@ -52,6 +52,8 @@
     hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     touch: { moveId: null, fireId: null, originX: 0, originY: 0, x: 0, y: 0, fireX: 0, fireY: 0, fireDown: false },
+    gamepad: { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false },
+    gamepadButtons: new Set(),
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
     gravityPhase: 0, muted: readMutedPreference(), audio: null, lastFrame: 0, elapsed: 0, score: 0,
     highScore: readBestScore(), combo: 0, comboTimer: 0
@@ -258,6 +260,8 @@
     if (p.dashCd > 0 || state.mode !== "PLAYING") return;
     let dx = Number(state.keys.has("d") || state.keys.has("arrowright")) - Number(state.keys.has("a") || state.keys.has("arrowleft"));
     let dy = Number(state.keys.has("s") || state.keys.has("arrowdown")) - Number(state.keys.has("w") || state.keys.has("arrowup"));
+    dx += state.gamepad.moveX;
+    dy += state.gamepad.moveY;
     if (!dx && !dy) { dx = Math.cos(p.angle); dy = Math.sin(p.angle); }
     const len = Math.hypot(dx, dy) || 1;
     p.vx = dx / len * 560;
@@ -512,24 +516,27 @@
 
   function updatePlayer(dt) {
     const p = state.player;
+    pollGamepad(p);
     p.fireCd = Math.max(0, p.fireCd - dt); p.dashCd = Math.max(0, p.dashCd - dt);
     p.empCd = Math.max(0, p.empCd - dt); p.shieldCd = Math.max(0, p.shieldCd - dt);
     p.shieldTime = Math.max(0, p.shieldTime - dt); p.invuln = Math.max(0, p.invuln - dt);
     p.recoil = Math.max(0, p.recoil - dt);
     if (state.touch.fireDown) {
       p.angle = Math.atan2(state.touch.fireY - p.y, state.touch.fireX - p.x);
+    } else if (Math.hypot(state.gamepad.aimX, state.gamepad.aimY) > .2) {
+      p.angle = Math.atan2(state.gamepad.aimY, state.gamepad.aimX);
     } else {
       p.angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
     }
-    if (state.mouse.down || state.keys.has(" ") || state.touch.fireDown) firePlayer();
+    if (state.mouse.down || state.keys.has(" ") || state.touch.fireDown || state.gamepad.fire) firePlayer();
     if (p.dashTime > 0) {
       p.dashTime -= dt;
       state.afterimages.push({ x: p.x, y: p.y, angle: p.angle, life: .22 });
     } else {
       const touchDx = state.touch.moveId === null ? 0 : clamp((state.touch.x - state.touch.originX) / 42, -1, 1);
       const touchDy = state.touch.moveId === null ? 0 : clamp((state.touch.y - state.touch.originY) / 42, -1, 1);
-      const dx = clamp(Number(state.keys.has("d") || state.keys.has("arrowright")) - Number(state.keys.has("a") || state.keys.has("arrowleft")) + touchDx, -1, 1);
-      const dy = clamp(Number(state.keys.has("s") || state.keys.has("arrowdown")) - Number(state.keys.has("w") || state.keys.has("arrowup")) + touchDy, -1, 1);
+      const dx = clamp(Number(state.keys.has("d") || state.keys.has("arrowright")) - Number(state.keys.has("a") || state.keys.has("arrowleft")) + touchDx + state.gamepad.moveX, -1, 1);
+      const dy = clamp(Number(state.keys.has("s") || state.keys.has("arrowdown")) - Number(state.keys.has("w") || state.keys.has("arrowup")) + touchDy + state.gamepad.moveY, -1, 1);
       const len = Math.hypot(dx, dy);
       const accel = 920;
       if (len) { p.vx += dx / len * accel * dt; p.vy += dy / len * accel * dt; }
@@ -541,6 +548,38 @@
     }
     p.x += p.vx * dt; p.y += p.vy * dt;
     resolveEntity(p);
+  }
+
+  function pollGamepad() {
+    if (typeof navigator.getGamepads !== "function") return;
+    const pad = Array.from(navigator.getGamepads()).find(gamepad => gamepad && gamepad.connected);
+    if (!pad) {
+      state.gamepad.moveX = 0;
+      state.gamepad.moveY = 0;
+      state.gamepad.aimX = 0;
+      state.gamepad.aimY = 0;
+      state.gamepad.fire = false;
+      state.gamepadButtons.clear();
+      return;
+    }
+    const axis = value => Math.abs(value) < .18 ? 0 : value;
+    state.gamepad.moveX = axis(pad.axes[0] || 0);
+    state.gamepad.moveY = axis(pad.axes[1] || 0);
+    state.gamepad.aimX = axis(pad.axes[2] || 0);
+    state.gamepad.aimY = axis(pad.axes[3] || 0);
+    const pressed = index => !!pad.buttons[index] &&
+      (pad.buttons[index].pressed || pad.buttons[index].value > .5);
+    const justPressed = index => {
+      const isPressed = pressed(index);
+      const isNew = isPressed && !state.gamepadButtons.has(index);
+      if (isPressed) state.gamepadButtons.add(index);
+      else state.gamepadButtons.delete(index);
+      return isNew;
+    };
+    state.gamepad.fire = pressed(0) || pressed(7);
+    if (justPressed(4)) useDash();
+    if (justPressed(2)) useEmp();
+    if (justPressed(1)) useShield();
   }
 
   function shootEnemy(enemy, angle, speed, damage, color, size = 4) {
@@ -1338,7 +1377,8 @@
     const lines = [
       ["MOVE", "WASD / ARROWS"],
       ["FIRE", "MOUSE / SPACE"],
-      ["DASH · EMP · SHIELD", "SHIFT · E · Q"]
+      ["DASH · EMP · SHIELD", "SHIFT · E · Q"],
+      ["GAMEPAD", "STICK / A / LB / X / B"]
     ];
     ctx.save(); ctx.textAlign = "left"; ctx.font = '600 9px "IBM Plex Mono", monospace';
     lines.forEach((line, i) => {
