@@ -670,8 +670,16 @@
   function updateBullets(dt) {
     for (const bullet of state.bullets) {
       bullet.x += bullet.vx * dt; bullet.y += bullet.vy * dt; bullet.life -= dt;
-      if (bullet.x < 40 || bullet.x > W - 40 || bullet.y < 48 || bullet.y > H - 28) bullet.life = 0;
-      if (state.obstacles.some(o => bullet.x > o.x && bullet.x < o.x + o.w && bullet.y > o.y && bullet.y < o.y + o.h)) bullet.life = 0;
+      if (bullet.x < 40 || bullet.x > W - 40 || bullet.y < 48 || bullet.y > H - 28) {
+        burst(bullet.x, bullet.y, COLORS.cyan, 5, 85);
+        bullet.life = 0;
+        continue;
+      }
+      if (state.obstacles.some(o => bullet.x > o.x && bullet.x < o.x + o.w && bullet.y > o.y && bullet.y < o.y + o.h)) {
+        burst(bullet.x, bullet.y, COLORS.cyan, 5, 85);
+        bullet.life = 0;
+        continue;
+      }
       if (bullet.life <= 0) continue;
       for (const enemy of state.enemies) {
         if (!enemy.dead && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.r + bullet.r) {
@@ -692,8 +700,16 @@
     const p = state.player;
     for (const bullet of state.enemyBullets) {
       bullet.x += bullet.vx * dt; bullet.y += bullet.vy * dt; bullet.life -= dt;
-      if (bullet.x < 40 || bullet.x > W - 40 || bullet.y < 48 || bullet.y > H - 28) bullet.dead = true;
-      if (state.obstacles.some(o => bullet.x > o.x && bullet.x < o.x + o.w && bullet.y > o.y && bullet.y < o.y + o.h)) bullet.dead = true;
+      if (bullet.x < 40 || bullet.x > W - 40 || bullet.y < 48 || bullet.y > H - 28) {
+        burst(bullet.x, bullet.y, bullet.color, 4, 70);
+        bullet.dead = true;
+        continue;
+      }
+      if (state.obstacles.some(o => bullet.x > o.x && bullet.x < o.x + o.w && bullet.y > o.y && bullet.y < o.y + o.h)) {
+        burst(bullet.x, bullet.y, bullet.color, 4, 70);
+        bullet.dead = true;
+        continue;
+      }
       if (bullet.dead) continue;
       const incomingAngle = Math.atan2(bullet.y - p.y, bullet.x - p.x);
       if (bullet.reflected) {
