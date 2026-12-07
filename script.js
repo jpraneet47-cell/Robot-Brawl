@@ -26,13 +26,13 @@
       console.warn("Unable to read the saved high score.", error);
       return 0;
     }
-    function readMutedPreference() {
-      try {
-        return window.localStorage.getItem(AUDIO_PREF_KEY) === "true";
-      } catch (error) {
-        console.warn("Unable to read the sound preference.", error);
-        return false;
-      }
+  }
+  function readMutedPreference() {
+    try {
+      return window.localStorage.getItem(AUDIO_PREF_KEY) === "true";
+    } catch (error) {
+      console.warn("Unable to read the sound preference.", error);
+      return false;
     }
   }
   const LEVELS = [
