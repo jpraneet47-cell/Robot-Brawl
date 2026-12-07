@@ -44,7 +44,7 @@
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
     gravityPhase: 0, muted: false, audio: null, lastFrame: 0, elapsed: 0, score: 0,
-    highScore: readBestScore()
+    highScore: readBestScore(), combo: 0, comboTimer: 0
   };
 
   function saveHighScore() {
@@ -167,6 +167,8 @@
 
   function startGame(levelIndex = 0) {
     state.score = 0;
+    state.combo = 0;
+    state.comboTimer = 0;
     loadLevel(levelIndex, false);
     state.banner = 2;
     state.bannerTitle = `SECTOR ${String(levelIndex + 1).padStart(2, "0")}`;
@@ -178,6 +180,8 @@
     const score = state.score;
     loadLevel(levelIndex, false);
     state.score = score;
+    state.combo = 0;
+    state.comboTimer = 0;
     state.banner = 1.5;
     state.bannerTitle = "SECTOR RESTARTED";
     state.bannerSub = LEVELS[levelIndex].name;
@@ -292,9 +296,13 @@
     burst(enemy.x, enemy.y, color, 3, 70);
     if (enemy.hp <= 0) {
       enemy.dead = true;
-      state.score += enemy.score;
+      state.combo = state.comboTimer > 0 ? state.combo + 1 : 1;
+      state.comboTimer = 3.5;
+      const multiplier = Math.min(5, 1 + Math.floor((state.combo - 1) / 2));
+      const points = enemy.score * multiplier;
+      state.score += points;
       saveHighScore();
-      state.floaters.push({ x: enemy.x, y: enemy.y - 10, text: `+${enemy.score}`, life: 1, color: COLORS.yellow });
+      state.floaters.push({ x: enemy.x, y: enemy.y - 10, text: `+${points}${multiplier > 1 ? ` x${multiplier}` : ""}`, life: 1, color: COLORS.yellow });
       burst(enemy.x, enemy.y, enemy.color, enemy.type === "boss" ? 44 : 15, enemy.type === "boss" ? 260 : 135);
       state.shake = Math.max(state.shake, enemy.type === "boss" ? 13 : 4);
       sound("explode");
@@ -368,6 +376,8 @@
     state.banner = Math.max(0, state.banner - dt);
     updateEffects(dt);
     if (state.mode !== "PLAYING") return;
+    state.comboTimer = Math.max(0, state.comboTimer - dt);
+    if (state.comboTimer === 0) state.combo = 0;
     state.time -= dt;
     if (state.time <= 0) {
       state.time = 0;
@@ -1120,6 +1130,7 @@
     ctx.fillText(`${String(Math.floor(timer / 60)).padStart(2, "0")}:${String(timer % 60).padStart(2, "0")}`, W / 2, H - 25);
     ctx.globalAlpha = 1;
     label(`SCORE ${String(state.score).padStart(6, "0")}`, W - 51, H - 28, COLORS.yellow, 10, "right");
+    if (state.combo > 1) label(`COMBO x${Math.min(5, 1 + Math.floor((state.combo - 1) / 2))}`, W - 51, H - 45, COLORS.orange, 9, "right");
 
     drawAbility("⇧", "DASH", p.dashCd, 2.5, W / 2 - 119);
     drawAbility("E", "EMP", p.empCd, 5, W / 2 - 35);
