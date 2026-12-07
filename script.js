@@ -160,7 +160,8 @@
       phase: rand(0, TAU), angle: 0, dead: false, targetTimer: 0, aiming: false,
       overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0,
       knockbackTimer: 0, hazardBonusUsed: false, laserState: "idle",
-      laserTimer: 3.2, laserAngle: 0, laserDirection: 1
+      laserTimer: 3.2, laserAngle: 0, laserDirection: 1,
+      shieldTime: 0, shieldCooldown: 5
     };
   }
 
@@ -264,6 +265,10 @@
         enemy.stun = Math.max(enemy.stun, 1.1);
         enemy.knockbackTimer = 1.5;
         if (enemy.type === "brawler") enemy.shieldBroken = 5;
+        if (enemy.type === "boss") {
+          enemy.shieldTime = 0;
+          enemy.shieldCooldown = Math.max(enemy.shieldCooldown, 2);
+        }
         hurtEnemy(enemy, enemy.type === "boss" ? 22 : 34, COLORS.blue);
       }
     }
@@ -281,6 +286,7 @@
 
   function hurtEnemy(enemy, damage, color = COLORS.white) {
     if (enemy.dead) return;
+    if (enemy.type === "boss" && enemy.shieldTime > 0 && color !== COLORS.blue) damage *= .25;
     enemy.hp -= damage;
     enemy.hit = .12;
     burst(enemy.x, enemy.y, color, 3, 70);
@@ -585,6 +591,14 @@
           enemy.vx += dx / d * enemy.speed * dt;
           enemy.vy += dy / d * enemy.speed * dt;
           const hpRatio = enemy.hp / enemy.maxHp;
+          enemy.shieldTime = Math.max(0, enemy.shieldTime - dt);
+          enemy.shieldCooldown = Math.max(0, enemy.shieldCooldown - dt);
+          if (enemy.shieldTime === 0 && enemy.shieldCooldown === 0) {
+            enemy.shieldTime = 2.2;
+            enemy.shieldCooldown = 9;
+            state.floaters.push({ x: enemy.x, y: enemy.y - enemy.r - 18, text: "APEX SHIELDS UP", life: 1.1, color: COLORS.cyan });
+            sound("shield");
+          }
           enemy.laserTimer -= dt;
           if (enemy.laserState === "idle" && enemy.laserTimer <= 0) {
             enemy.laserState = "warning";
@@ -992,6 +1006,12 @@
         ctx.fillStyle = e.hit > 0 ? "#fff" : "#381923";
         ctx.beginPath(); ctx.moveTo(e.r, 0); ctx.lineTo(e.r * .6, e.r * .74); ctx.lineTo(-e.r * .55, e.r * .82); ctx.lineTo(-e.r, 0); ctx.lineTo(-e.r * .55, -e.r * .82); ctx.lineTo(e.r * .6, -e.r * .74); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = e.color; ctx.lineWidth = 3; ctx.stroke();
+        if (e.shieldTime > 0) {
+          ctx.globalAlpha = .6 + Math.sin(state.elapsed * 16) * .2;
+          ctx.strokeStyle = COLORS.cyan; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, e.r + 9, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         ctx.fillStyle = COLORS.red; ctx.fillRect(4, -5, 23, 10);
         ctx.fillStyle = COLORS.yellow; ctx.fillRect(12, -2, 12, 4);
         for (let i = -1; i <= 1; i++) { ctx.fillStyle = "#ffb55e"; ctx.fillRect(-20, i * 18 - 3, 9, 6); }
