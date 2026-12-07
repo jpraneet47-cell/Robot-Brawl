@@ -51,6 +51,7 @@
     player: null, enemies: [], bullets: [], enemyBullets: [], obstacles: [],
     hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
+    touch: { moveId: null, fireId: null, originX: 0, originY: 0, x: 0, y: 0, fireX: 0, fireY: 0, fireDown: false },
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
     gravityPhase: 0, muted: readMutedPreference(), audio: null, lastFrame: 0, elapsed: 0, score: 0,
     highScore: readBestScore(), combo: 0, comboTimer: 0
@@ -515,14 +516,20 @@
     p.empCd = Math.max(0, p.empCd - dt); p.shieldCd = Math.max(0, p.shieldCd - dt);
     p.shieldTime = Math.max(0, p.shieldTime - dt); p.invuln = Math.max(0, p.invuln - dt);
     p.recoil = Math.max(0, p.recoil - dt);
-    p.angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
-    if (state.mouse.down || state.keys.has(" ")) firePlayer();
+    if (state.touch.fireDown) {
+      p.angle = Math.atan2(state.touch.fireY - p.y, state.touch.fireX - p.x);
+    } else {
+      p.angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+    }
+    if (state.mouse.down || state.keys.has(" ") || state.touch.fireDown) firePlayer();
     if (p.dashTime > 0) {
       p.dashTime -= dt;
       state.afterimages.push({ x: p.x, y: p.y, angle: p.angle, life: .22 });
     } else {
-      const dx = Number(state.keys.has("d") || state.keys.has("arrowright")) - Number(state.keys.has("a") || state.keys.has("arrowleft"));
-      const dy = Number(state.keys.has("s") || state.keys.has("arrowdown")) - Number(state.keys.has("w") || state.keys.has("arrowup"));
+      const touchDx = state.touch.moveId === null ? 0 : clamp((state.touch.x - state.touch.originX) / 42, -1, 1);
+      const touchDy = state.touch.moveId === null ? 0 : clamp((state.touch.y - state.touch.originY) / 42, -1, 1);
+      const dx = clamp(Number(state.keys.has("d") || state.keys.has("arrowright")) - Number(state.keys.has("a") || state.keys.has("arrowleft")) + touchDx, -1, 1);
+      const dy = clamp(Number(state.keys.has("s") || state.keys.has("arrowdown")) - Number(state.keys.has("w") || state.keys.has("arrowup")) + touchDy, -1, 1);
       const len = Math.hypot(dx, dy);
       const accel = 920;
       if (len) { p.vx += dx / len * accel * dt; p.vy += dy / len * accel * dt; }
@@ -848,6 +855,7 @@
     drawBullets();
     drawEnemies();
     drawPlayer();
+    drawTouchControls();
     drawParticles();
     drawFloaters();
     drawHud();
@@ -1116,6 +1124,27 @@
     ctx.restore();
   }
 
+  function drawTouchControls() {
+    if (!navigator.maxTouchPoints) return;
+    ctx.save();
+    ctx.globalAlpha = .28;
+    ctx.strokeStyle = COLORS.white;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(90, H - 115, 48, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(90, H - 115, 17, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W - 82, H - 115, 39, 0, TAU); ctx.stroke();
+    ctx.fillStyle = COLORS.cyan;
+    ctx.font = '600 8px "IBM Plex Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.fillText("MOVE", 90, H - 111);
+    ctx.fillText("AIM / FIRE", W - 82, H - 111);
+    if (state.touch.moveId !== null) {
+      ctx.globalAlpha = .55;
+      ctx.beginPath(); ctx.arc(state.touch.x, state.touch.y, 15, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const p of state.particles) {
       ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color;
@@ -1365,13 +1394,47 @@
     if (key === "enter") next();
   });
   window.addEventListener("keyup", event => state.keys.delete(event.key.toLowerCase()));
-  window.addEventListener("blur", () => { state.keys.clear(); state.mouse.down = false; if (state.mode === "PLAYING") state.mode = "PAUSED"; });
+  window.addEventListener("blur", () => {
+    state.keys.clear();
+    state.mouse.down = false;
+    state.touch.moveId = null;
+    state.touch.fireId = null;
+    state.touch.fireDown = false;
+    if (state.mode === "PLAYING") state.mode = "PAUSED";
+  });
   canvas.addEventListener("pointermove", event => {
-    const pos = pointerPosition(event); state.mouse.x = pos.x; state.mouse.y = pos.y; state.mouse.inside = true;
+    const pos = pointerPosition(event);
+    if (event.pointerType === "touch" && event.pointerId === state.touch.moveId) {
+      state.touch.x = pos.x;
+      state.touch.y = pos.y;
+      return;
+    }
+    if (event.pointerType === "touch" && event.pointerId === state.touch.fireId) {
+      state.touch.fireX = pos.x;
+      state.touch.fireY = pos.y;
+      return;
+    }
+    state.mouse.x = pos.x; state.mouse.y = pos.y; state.mouse.inside = true;
   });
   canvas.addEventListener("pointerleave", () => { state.mouse.inside = false; state.mouse.down = false; });
   canvas.addEventListener("pointerdown", event => {
     const pos = pointerPosition(event); state.mouse.x = pos.x; state.mouse.y = pos.y;
+    if (event.pointerType === "touch" && state.mode === "PLAYING") {
+      canvas.setPointerCapture(event.pointerId);
+      if (pos.x < W / 2 && state.touch.moveId === null) {
+        state.touch.moveId = event.pointerId;
+        state.touch.originX = pos.x;
+        state.touch.originY = pos.y;
+        state.touch.x = pos.x;
+        state.touch.y = pos.y;
+      } else if (state.touch.fireId === null) {
+        state.touch.fireId = event.pointerId;
+        state.touch.fireX = pos.x;
+        state.touch.fireY = pos.y;
+        state.touch.fireDown = true;
+      }
+      return;
+    }
     if (event.button === 0) {
       if (state.mode === "LEVEL_SELECT") {
         const cardsBottom = 350 + LEVEL_CARD_HEIGHT;
@@ -1399,7 +1462,16 @@
       }
     }
   });
-  window.addEventListener("pointerup", () => { state.mouse.down = false; });
+  const releasePointer = event => {
+    if (event.pointerId === state.touch.moveId) state.touch.moveId = null;
+    if (event.pointerId === state.touch.fireId) {
+      state.touch.fireId = null;
+      state.touch.fireDown = false;
+    }
+    if (event.pointerType !== "touch") state.mouse.down = false;
+  };
+  window.addEventListener("pointerup", releasePointer);
+  window.addEventListener("pointercancel", releasePointer);
   muteButton.addEventListener("click", () => {
     state.muted = !state.muted;
     updateMuteButton();
