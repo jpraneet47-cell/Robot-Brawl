@@ -96,10 +96,8 @@
   function makeHazards(level) {
     if (level !== 2) return [];
     return [
-      { x: 315, y: 175, r: 35, phase: 0, state: "IDLE", timer: 2.2 },
-      { x: 645, y: 175, r: 35, phase: 1.4, state: "IDLE", timer: 3.2 },
-      { x: 315, y: 425, r: 35, phase: 2.7, state: "IDLE", timer: 4.1 },
-      { x: 645, y: 425, r: 35, phase: 4, state: "IDLE", timer: 1.3 }
+      { x: 315, y: 175, endY: 425, r: 35, phase: 0, state: "IDLE", timer: 2.2 },
+      { x: 645, y: 175, endY: 425, r: 35, phase: 2, state: "IDLE", timer: 3.2 }
     ];
   }
 
@@ -451,7 +449,9 @@
       }
       if (hazard.state === "ACTIVE") {
         for (const entity of [state.player, ...state.enemies]) {
-          if (distance(entity, hazard) < hazard.r + entity.r && (entity === state.player || !entity.dead)) {
+          const nearestY = clamp(entity.y, hazard.y, hazard.endY);
+          const beamDistance = Math.hypot(entity.x - hazard.x, entity.y - nearestY);
+          if (beamDistance < entity.r + 6 && (entity === state.player || !entity.dead)) {
             if (entity === state.player) hurtPlayer(12 * dt, hazard.x, hazard.y);
             else hurtEnemy(entity, 14 * dt, COLORS.yellow);
           }
@@ -821,11 +821,22 @@
     for (const h of state.hazards) {
       const color = h.state === "ACTIVE" ? COLORS.yellow : h.state === "WARNING" ? COLORS.orange : COLORS.blue;
       const pulse = h.state === "WARNING" ? .55 + Math.sin(state.elapsed * 16) * .35 : 1;
-      ctx.save(); ctx.globalAlpha = h.state === "IDLE" ? .4 : pulse;
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
-      ctx.globalAlpha *= .23; ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 15, 0, TAU); ctx.fill();
-      ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 7, 0, TAU); ctx.stroke();
-      ctx.fillStyle = "#101820"; ctx.beginPath(); ctx.arc(h.x, h.y, 8, 0, TAU); ctx.fill();
+      ctx.save();
+      if (h.state !== "IDLE") {
+        ctx.globalAlpha = h.state === "ACTIVE" ? .35 : pulse;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = h.state === "ACTIVE" ? 11 : 2;
+        if (h.state === "WARNING") ctx.setLineDash([8, 7]);
+        ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x, h.endY); ctx.stroke();
+      }
+      for (const y of [h.y, h.endY]) {
+        ctx.globalAlpha = h.state === "IDLE" ? .4 : pulse;
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(h.x, y, h.r, 0, TAU); ctx.fill();
+        ctx.globalAlpha *= .23; ctx.beginPath(); ctx.arc(h.x, y, h.r + 15, 0, TAU); ctx.fill();
+        ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(h.x, y, h.r + 7, 0, TAU); ctx.stroke();
+        ctx.fillStyle = "#101820"; ctx.beginPath(); ctx.arc(h.x, y, 8, 0, TAU); ctx.fill();
+      }
       ctx.restore();
     }
   }
