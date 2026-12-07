@@ -1,1 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 
+:root {
+  color-scheme: dark;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  background: #0d1117;
+  color: #e8f1ff;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(19, 38, 63, .34), transparent 58%),
+    linear-gradient(rgba(99, 145, 190, .025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 145, 190, .025) 1px, transparent 1px),
+    #0d1117;
+  background-size: auto, 36px 36px, 36px 36px, auto;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  opacity: .13;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, .35) 4px);
+}
+
+.game-shell { width: min(100% - 32px, 1040px); padding: 18px 0 20px; }
+.masthead { display: flex; align-items: center; justify-content: space-between; height: 46px; margin: 0 0 12px; }
+.brand { display: inline-flex; gap: 11px; align-items: center; color: #eef6ff; text-decoration: none; font: 800 17px "Barlow Condensed", sans-serif; letter-spacing: 2px; }
+.brand b { color: #5de6e0; }
+.brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid #45c9cb; color: #61eee6; font: 700 11px "IBM Plex Mono", monospace; box-shadow: inset 0 0 12px #22d1c51e, 0 0 14px #22d1c51b; }
+.topline { color: #71849c; font-size: 9px; letter-spacing: 1.5px; }
+.live-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #5de6a0; box-shadow: 0 0 8px #5de6a0; }
+.icon-button { padding: 8px 10px; border: 1px solid #28394c; background: #0c131e; color: #9fb3ca; font: 600 9px "IBM Plex Mono", monospace; letter-spacing: 1px; cursor: pointer; }
+.icon-button span { color: #5de6e0; }
+.game-frame { position: relative; overflow: hidden; border: 1px solid #293d51; background: #09121c; box-shadow: 0 20px 70px #0008, 0 0 0 5px #0e1722, 0 0 50px #122c4430; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; touch-action: none; }
+.frame-corner { position: absolute; z-index: 1; width: 14px; height: 14px; border-color: #5de6e0; border-style: solid; opacity: .75; pointer-events: none; }
+.corner-tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.corner-tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+.corner-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+.corner-br { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
+.footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; padding-top: 17px; color: #9aaec4; font-size: 9px; letter-spacing: .5px; }
+.footer i { margin-left: 5px; color: #536981; font-style: normal; font-size: 8px; }
+@media (max-width: 620px) {
+  .game-shell { width: min(100% - 18px, 1040px); padding-top: 10px; }
+  .topline { display: none; }
+  .footer { gap: 8px 13px; font-size: 8px; }
+  .footer i { margin-left: 3px; font-size: 7px; }
+}

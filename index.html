@@ -1,1 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>Robot Brawl — Overdrive Nexus</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="masthead">
+      <a class="brand" href="#" aria-label="Robot Brawl home">
+        <span class="brand-mark">RB</span>
+        <span>ROBOT <b>BRAWL</b></span>
+      </a>
+      <div class="topline"><span class="live-dot"></span> ARENA SYSTEMS ONLINE</div>
+      <button id="mute-button" class="icon-button" type="button" aria-label="Toggle sound">SOUND <span id="mute-label">ON</span></button>
+    </header>
 
+    <section class="game-frame" aria-label="Robot Brawl game">
+      <canvas id="gameCanvas" width="900" height="600" aria-label="Robot Brawl arena"></canvas>
+      <div class="frame-corner corner-tl"></div><div class="frame-corner corner-tr"></div>
+      <div class="frame-corner corner-bl"></div><div class="frame-corner corner-br"></div>
+    </section>
+
+    <footer class="footer">
+      <span>WASD / ARROWS <i>MOVE</i></span>
+      <span>MOUSE <i>AIM &amp; FIRE</i></span>
+      <span>SHIFT <i>DASH</i></span>
+      <span>E <i>EMP</i></span>
+      <span>Q <i>SHIELD</i></span>
+      <span>SPACE <i>FIRE</i></span>
+      <span>P / ESC <i>PAUSE</i></span>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
