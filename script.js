@@ -159,7 +159,8 @@
       score: data.score, hit: 0, stun: 0, shotCd: rand(1.1, 2.5), attackCd: 2.5,
       phase: rand(0, TAU), angle: 0, dead: false, targetTimer: 0, aiming: false,
       overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0,
-      knockbackTimer: 0, hazardBonusUsed: false
+      knockbackTimer: 0, hazardBonusUsed: false, laserState: "idle",
+      laserTimer: 3.2, laserAngle: 0, laserDirection: 1
     };
   }
 
@@ -584,6 +585,27 @@
           enemy.vx += dx / d * enemy.speed * dt;
           enemy.vy += dy / d * enemy.speed * dt;
           const hpRatio = enemy.hp / enemy.maxHp;
+          enemy.laserTimer -= dt;
+          if (enemy.laserState === "idle" && enemy.laserTimer <= 0) {
+            enemy.laserState = "warning";
+            enemy.laserTimer = 1.2;
+            enemy.laserAngle = enemy.angle;
+            enemy.laserDirection = Math.sin(enemy.phase) < 0 ? -1 : 1;
+          } else if (enemy.laserState === "warning" && enemy.laserTimer <= 0) {
+            enemy.laserState = "active";
+            enemy.laserTimer = 1.1;
+          } else if (enemy.laserState === "active") {
+            enemy.laserAngle += enemy.laserDirection * .9 * dt;
+            const laserX = Math.cos(enemy.laserAngle);
+            const laserY = Math.sin(enemy.laserAngle);
+            const along = dx * laserX + dy * laserY;
+            const across = Math.abs(dx * laserY - dy * laserX);
+            if (along > 0 && along < 1100 && across < p.r + 8) hurtPlayer(14, enemy.x, enemy.y);
+            if (enemy.laserTimer <= 0) {
+              enemy.laserState = "idle";
+              enemy.laserTimer = 3.2;
+            }
+          }
           if (enemy.shotCd <= 0) {
             if (hpRatio > .66) {
               const center = enemy.angle + Math.sin(enemy.phase * .7) * .5;
@@ -772,6 +794,7 @@
     if (state.shake > 0) ctx.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
     drawArena();
     drawHazards();
+    drawBossLaser();
     drawEmpRings();
     drawGravityCore();
     drawPortal();
@@ -828,6 +851,24 @@
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  function drawBossLaser() {
+    const boss = state.enemies.find(enemy => enemy.type === "boss" && enemy.laserState !== "idle");
+    if (!boss) return;
+    const length = Math.hypot(W, H);
+    ctx.save();
+    ctx.globalAlpha = boss.laserState === "warning" ? .45 + Math.sin(state.elapsed * 18) * .3 : .85;
+    ctx.strokeStyle = boss.laserState === "warning" ? COLORS.orange : COLORS.red;
+    ctx.lineWidth = boss.laserState === "warning" ? 2 : 8;
+    ctx.shadowColor = COLORS.red;
+    ctx.shadowBlur = boss.laserState === "active" ? 18 : 6;
+    if (boss.laserState === "warning") ctx.setLineDash([9, 7]);
+    ctx.beginPath();
+    ctx.moveTo(boss.x, boss.y);
+    ctx.lineTo(boss.x + Math.cos(boss.laserAngle) * length, boss.y + Math.sin(boss.laserAngle) * length);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawArena() {
