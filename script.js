@@ -17,6 +17,7 @@
     muted: "#7890a9", white: "#eaf3ff"
   };
   const HIGH_SCORE_KEY = "robot-brawl-best-score";
+  const AUDIO_PREF_KEY = "robot-brawl-muted";
   function readBestScore() {
     try {
       const score = Number(window.localStorage.getItem(HIGH_SCORE_KEY));
@@ -24,6 +25,14 @@
     } catch (error) {
       console.warn("Unable to read the saved high score.", error);
       return 0;
+    }
+    function readMutedPreference() {
+      try {
+        return window.localStorage.getItem(AUDIO_PREF_KEY) === "true";
+      } catch (error) {
+        console.warn("Unable to read the sound preference.", error);
+        return false;
+      }
     }
   }
   const LEVELS = [
@@ -43,9 +52,16 @@
     hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
-    gravityPhase: 0, muted: false, audio: null, lastFrame: 0, elapsed: 0, score: 0,
+    gravityPhase: 0, muted: readMutedPreference(), audio: null, lastFrame: 0, elapsed: 0, score: 0,
     highScore: readBestScore(), combo: 0, comboTimer: 0
   };
+
+  function updateMuteButton() {
+    muteLabel.textContent = state.muted ? "OFF" : "ON";
+    muteButton.setAttribute("aria-label", state.muted ? "Enable sound" : "Mute sound");
+  }
+
+  updateMuteButton();
 
   function saveHighScore() {
     if (state.score <= state.highScore) return;
@@ -1360,8 +1376,12 @@
   window.addEventListener("pointerup", () => { state.mouse.down = false; });
   muteButton.addEventListener("click", () => {
     state.muted = !state.muted;
-    muteLabel.textContent = state.muted ? "OFF" : "ON";
-    muteButton.setAttribute("aria-label", state.muted ? "Enable sound" : "Mute sound");
+    updateMuteButton();
+    try {
+      window.localStorage.setItem(AUDIO_PREF_KEY, String(state.muted));
+    } catch (error) {
+      console.warn("Unable to save the sound preference.", error);
+    }
   });
 
   function frame(timestamp) {
