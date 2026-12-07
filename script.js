@@ -172,7 +172,7 @@
     return {
       type, x: clamp(x, 52, W - 52), y: clamp(y, 72, H - 52), vx: 0, vy: 0,
       r: data.r, hp: data.hp, maxHp: data.hp, speed: data.speed, color: data.color,
-      score: data.score, hit: 0, stun: 0, shotCd: rand(1.1, 2.5), attackCd: 2.5,
+      score: data.score, hit: 0, stun: 0, spawnTimer: .65, shotCd: rand(1.1, 2.5), attackCd: 2.5,
       phase: rand(0, TAU), angle: 0, dead: false, targetTimer: 0, aiming: false,
       overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0,
       knockbackTimer: 0, hazardBonusUsed: false, laserState: "idle",
@@ -488,6 +488,7 @@
       }
       if (hazard.state === "ACTIVE") {
         for (const entity of [state.player, ...state.enemies]) {
+          if (entity !== state.player && (entity.dead || entity.spawnTimer > 0)) continue;
           const nearestY = clamp(entity.y, hazard.y, hazard.endY);
           const beamDistance = Math.hypot(entity.x - hazard.x, entity.y - nearestY);
           if (beamDistance < entity.r + 6 && (entity === state.player || !entity.dead)) {
@@ -542,6 +543,10 @@
   function updateEnemies(dt) {
     const p = state.player;
     for (const enemy of state.enemies) {
+      if (enemy.spawnTimer > 0) {
+        enemy.spawnTimer = Math.max(0, enemy.spawnTimer - dt);
+        continue;
+      }
       enemy.hit = Math.max(0, enemy.hit - dt);
       enemy.stun = Math.max(0, enemy.stun - dt);
       enemy.shieldBroken = Math.max(0, enemy.shieldBroken - dt);
@@ -1008,6 +1013,17 @@
 
   function drawEnemies() {
     for (const e of state.enemies) {
+      if (e.spawnTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = .35 + Math.sin(state.elapsed * 18) * .25;
+        ctx.strokeStyle = e.color;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 10, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       if (e.type === "drone" && e.lungeState === "windup") {
         ctx.save();
         ctx.globalAlpha = .35 + Math.sin(state.elapsed * 24) * .3;
