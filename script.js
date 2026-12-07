@@ -16,6 +16,16 @@
     red: "#ff5d70", yellow: "#ffd166", green: "#5de6a0",
     muted: "#7890a9", white: "#eaf3ff"
   };
+  const HIGH_SCORE_KEY = "robot-brawl-best-score";
+  function readBestScore() {
+    try {
+      const score = Number(window.localStorage.getItem(HIGH_SCORE_KEY));
+      return Number.isSafeInteger(score) && score > 0 ? score : 0;
+    } catch (error) {
+      console.warn("Unable to read the saved high score.", error);
+      return 0;
+    }
+  }
   const LEVELS = [
     { name: "THE PROVING GROUND", subtitle: "TRAINING SECTOR // 01", time: 90, accent: COLORS.cyan, kind: "training", waves: [{ drone: 3 }, { drone: 4 }] },
     { name: "HYDRAULIC FOUNDRY", subtitle: "INDUSTRIAL SECTOR // 02", time: 60, accent: COLORS.orange, kind: "foundry", waves: [{ drone: 3, brawler: 2 }, { drone: 2, brawler: 3 }] },
@@ -29,8 +39,19 @@
     hazards: [], particles: [], afterimages: [], floaters: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
-    gravityPhase: 0, muted: false, audio: null, lastFrame: 0, elapsed: 0, score: 0
+    gravityPhase: 0, muted: false, audio: null, lastFrame: 0, elapsed: 0, score: 0,
+    highScore: readBestScore()
   };
+
+  function saveHighScore() {
+    if (state.score <= state.highScore) return;
+    state.highScore = state.score;
+    try {
+      window.localStorage.setItem(HIGH_SCORE_KEY, String(state.highScore));
+    } catch (error) {
+      console.warn("Unable to save the high score.", error);
+    }
+  }
 
   function makePlayer() {
     return {
@@ -249,6 +270,7 @@
     if (enemy.hp <= 0) {
       enemy.dead = true;
       state.score += enemy.score;
+      saveHighScore();
       state.floaters.push({ x: enemy.x, y: enemy.y - 10, text: `+${enemy.score}`, life: 1, color: COLORS.yellow });
       burst(enemy.x, enemy.y, enemy.color, enemy.type === "boss" ? 44 : 15, enemy.type === "boss" ? 260 : 135);
       state.shake = Math.max(state.shake, enemy.type === "boss" ? 13 : 4);
@@ -604,6 +626,7 @@
         }
         burst(bullet.x, bullet.y, COLORS.cyan, 7, 100);
         state.score += 10;
+        saveHighScore();
         sound("shield");
       } else if (Math.hypot(bullet.x - p.x, bullet.y - p.y) < bullet.r + p.r) {
         bullet.dead = true;
@@ -940,6 +963,8 @@
       ctx.fillText("OVERDRIVE NEXUS", W / 2, 235);
       ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.fillStyle = "#9db0c5";
       ctx.fillText("FIGHT THROUGH FIVE SECTORS. TAKE DOWN APEX-01.", W / 2, 285);
+      ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.fillStyle = COLORS.yellow;
+      ctx.fillText(`BEST SCORE  ${String(state.highScore).padStart(6, "0")}`, W / 2, 308);
       drawMenuControls();
       drawButton("ENTER ARENA", W / 2, 435, COLORS.cyan);
       ctx.font = '500 9px "IBM Plex Mono", monospace'; ctx.fillStyle = "#61768d";
@@ -958,11 +983,13 @@
     } else if (state.mode === "GAMEOVER") {
       overlayTitle("SYSTEM FAILURE", state.cause, COLORS.red);
       label(`FINAL SCORE  ${String(state.score).padStart(6, "0")}`, W / 2, 350, COLORS.yellow, 11, "center");
+      label(`BEST SCORE  ${String(state.highScore).padStart(6, "0")}`, W / 2, 372, "#9aadc2", 9, "center");
       drawButton("RETRY SECTOR", W / 2, 409, COLORS.red);
       label("CLICK OR PRESS ENTER TO RETRY", W / 2, 456, "#73889c", 9, "center");
     } else if (state.mode === "VICTORY") {
       overlayTitle("APEX-01 DEFEATED", "ALL FIVE SECTORS SECURED", COLORS.cyan);
       label(`FINAL SCORE  ${String(state.score).padStart(6, "0")}`, W / 2, 354, COLORS.yellow, 12, "center");
+      label(`BEST SCORE  ${String(state.highScore).padStart(6, "0")}`, W / 2, 376, "#9aadc2", 9, "center");
       drawButton("PLAY AGAIN", W / 2, 411, COLORS.cyan);
       label("CLICK OR PRESS ENTER TO RESTART", W / 2, 458, "#73889c", 9, "center");
     }
