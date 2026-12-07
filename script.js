@@ -1149,8 +1149,18 @@
 
     const hpX = 52, hpY = H - 53, hpW = 188;
     label("HULL", hpX, hpY - 9, "#91a5ba", 9);
-    ctx.fillStyle = "#1b2835"; ctx.fillRect(hpX, hpY, hpW, 8);
-    ctx.fillStyle = p.hp > 35 ? COLORS.cyan : COLORS.red; ctx.fillRect(hpX, hpY, hpW * p.hp / p.maxHp, 8);
+    const armorSegments = 10, segmentGap = 2;
+    const segmentWidth = (hpW - segmentGap * (armorSegments - 1)) / armorSegments;
+    for (let i = 0; i < armorSegments; i++) {
+      const x = hpX + i * (segmentWidth + segmentGap);
+      const amount = clamp(p.hp / p.maxHp * armorSegments - i, 0, 1);
+      ctx.fillStyle = "#1b2835";
+      ctx.fillRect(x, hpY, segmentWidth, 8);
+      if (amount > 0) {
+        ctx.fillStyle = p.hp > 35 ? COLORS.cyan : COLORS.red;
+        ctx.fillRect(x, hpY, segmentWidth * amount, 8);
+      }
+    }
     ctx.strokeStyle = "#32485d"; ctx.strokeRect(hpX + .5, hpY + .5, hpW - 1, 7);
     label(`${Math.ceil(p.hp)} / ${p.maxHp}`, hpX + hpW + 9, hpY + 8, "#bccbd9", 9);
 
