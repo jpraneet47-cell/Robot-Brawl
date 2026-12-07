@@ -40,7 +40,7 @@
   const state = {
     mode: "MENU", level: 0, selectedLevel: 0, wave: 0, time: 0, cause: "",
     player: null, enemies: [], bullets: [], enemyBullets: [], obstacles: [],
-    hazards: [], particles: [], afterimages: [], floaters: [], portal: null,
+    hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
     gravityPhase: 0, muted: false, audio: null, lastFrame: 0, elapsed: 0, score: 0,
@@ -111,6 +111,7 @@
     state.particles = [];
     state.afterimages = [];
     state.floaters = [];
+    state.empRings = [];
     state.obstacles = makeObstacles(index);
     state.hazards = makeHazards(index);
     state.portal = null;
@@ -250,6 +251,7 @@
     if (p.empCd > 0 || state.mode !== "PLAYING") return;
     p.empCd = 5;
     const radius = 145;
+    state.empRings.push({ x: p.x, y: p.y, radius, life: .42, maxLife: .42 });
     burst(p.x, p.y, COLORS.blue, 26, 210);
     for (const enemy of state.enemies) {
       const d = distance(p, enemy);
@@ -412,6 +414,8 @@
       p.vx *= Math.pow(.08, dt); p.vy *= Math.pow(.08, dt);
     }
     state.particles = state.particles.filter(p => p.life > 0);
+    for (const ring of state.empRings) ring.life -= dt;
+    state.empRings = state.empRings.filter(ring => ring.life > 0);
     for (const p of state.afterimages) p.life -= dt;
     state.afterimages = state.afterimages.filter(p => p.life > 0);
     for (const f of state.floaters) { f.life -= dt; f.y -= dt * 24; }
@@ -752,6 +756,7 @@
     if (state.shake > 0) ctx.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
     drawArena();
     drawHazards();
+    drawEmpRings();
     drawGravityCore();
     drawPortal();
     drawObstacles();
@@ -791,6 +796,22 @@
     ctx.fill();
     ctx.restore();
     label("EXIT", portal.x, portal.y + 4, COLORS.white, 8, "center");
+  }
+
+  function drawEmpRings() {
+    for (const ring of state.empRings) {
+      const progress = 1 - ring.life / ring.maxLife;
+      ctx.save();
+      ctx.globalAlpha = (1 - progress) * .8;
+      ctx.strokeStyle = COLORS.blue;
+      ctx.lineWidth = 3 * (1 - progress) + 1;
+      ctx.shadowColor = COLORS.blue;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius * progress, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawArena() {
