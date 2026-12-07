@@ -33,8 +33,12 @@
     { name: "GRAVITY WELL", subtitle: "ANOMALY SECTOR // 04", time: 100, accent: "#b28bff", kind: "gravity", waves: [{ sniper: 2, rush: 4 }, { sniper: 3, rush: 5 }] },
     { name: "OVERDRIVE NEXUS", subtitle: "APEX PROTOCOL // 05", time: 150, accent: COLORS.red, kind: "boss", waves: [{ boss: 1 }] }
   ];
+  const LEVEL_CARD_WIDTH = 126;
+  const LEVEL_CARD_GAP = 10;
+  const LEVEL_CARD_HEIGHT = 88;
+  const LEVEL_CARD_START = (W - (LEVELS.length * LEVEL_CARD_WIDTH + (LEVELS.length - 1) * LEVEL_CARD_GAP)) / 2;
   const state = {
-    mode: "MENU", level: 0, wave: 0, time: 0, cause: "",
+    mode: "MENU", level: 0, selectedLevel: 0, wave: 0, time: 0, cause: "",
     player: null, enemies: [], bullets: [], enemyBullets: [], obstacles: [],
     hazards: [], particles: [], afterimages: [], floaters: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
@@ -159,12 +163,22 @@
     };
   }
 
-  function startGame() {
+  function startGame(levelIndex = 0) {
     state.score = 0;
-    loadLevel(0, false);
+    loadLevel(levelIndex, false);
     state.banner = 2;
-    state.bannerTitle = "SECTOR 01";
-    state.bannerSub = LEVELS[0].name;
+    state.bannerTitle = `SECTOR ${String(levelIndex + 1).padStart(2, "0")}`;
+    state.bannerSub = LEVELS[levelIndex].name;
+  }
+
+  function restartCurrentSector() {
+    const levelIndex = state.level;
+    const score = state.score;
+    loadLevel(levelIndex, false);
+    state.score = score;
+    state.banner = 1.5;
+    state.bannerTitle = "SECTOR RESTARTED";
+    state.bannerSub = LEVELS[levelIndex].name;
   }
 
   function circleRect(cx, cy, r, rect) {
@@ -888,7 +902,7 @@
   }
 
   function drawHud() {
-    if (state.mode === "MENU") return;
+    if (!state.player) return;
     const p = state.player;
     ctx.fillStyle = "rgba(6, 11, 18, .86)"; ctx.fillRect(34, 0, W - 68, 42);
     ctx.fillStyle = LEVELS[state.level].accent; ctx.fillRect(34, 41, W - 68, 1);
@@ -967,14 +981,44 @@
       ctx.fillText(`BEST SCORE  ${String(state.highScore).padStart(6, "0")}`, W / 2, 308);
       drawMenuControls();
       drawButton("ENTER ARENA", W / 2, 435, COLORS.cyan);
+      drawButton("SELECT SECTOR", W / 2, 489, COLORS.blue);
       ctx.font = '500 9px "IBM Plex Mono", monospace'; ctx.fillStyle = "#61768d";
-      ctx.fillText("CLICK OR PRESS ENTER TO DEPLOY", W / 2, 481);
+      ctx.fillText("ENTER TO DEPLOY  ·  L TO SELECT A SECTOR", W / 2, 527);
       ctx.restore();
+      return;
+    }
+    if (state.mode === "LEVEL_SELECT") {
+      overlayTitle("SELECT SECTOR", "CHOOSE A DEPLOYMENT ZONE", COLORS.blue);
+      for (let i = 0; i < LEVELS.length; i++) {
+        const x = LEVEL_CARD_START + i * (LEVEL_CARD_WIDTH + LEVEL_CARD_GAP);
+        const y = 350;
+        const selected = i === state.selectedLevel;
+        ctx.fillStyle = selected ? "#10232d" : "#101923";
+        ctx.fillRect(x, y, LEVEL_CARD_WIDTH, LEVEL_CARD_HEIGHT);
+        ctx.strokeStyle = selected ? LEVELS[i].accent : "#2b3a49";
+        ctx.lineWidth = selected ? 2 : 1;
+        ctx.strokeRect(x + .5, y + .5, LEVEL_CARD_WIDTH - 1, LEVEL_CARD_HEIGHT - 1);
+        label(`SECTOR 0${i + 1}`, x + LEVEL_CARD_WIDTH / 2, y + 24, LEVELS[i].accent, 9, "center");
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = '600 8px "IBM Plex Mono", monospace';
+        ctx.fillStyle = selected ? COLORS.white : "#9aadc2";
+        ctx.fillText(LEVELS[i].name, x + LEVEL_CARD_WIDTH / 2, y + 48, LEVEL_CARD_WIDTH - 8);
+        ctx.font = '500 8px "IBM Plex Mono", monospace';
+        ctx.fillStyle = "#71869d";
+        ctx.fillText(LEVELS[i].time + " SEC", x + LEVEL_CARD_WIDTH / 2, y + 68);
+        ctx.restore();
+      }
+      label("USE ← / → OR CLICK A SECTOR", W / 2, 461, "#8da2b8", 9, "center");
+      drawButton("DEPLOY", W / 2, 493, COLORS.green);
+      label("ESC TO RETURN", W / 2, 540, "#73889c", 9, "center");
       return;
     }
     if (state.mode === "PAUSED") {
       overlayTitle("SYSTEM PAUSED", "PRESS P / ESC TO RESUME", COLORS.cyan);
-      drawButton("RESUME", W / 2, 390, COLORS.cyan);
+      drawButton("RESUME", W / 2, 376, COLORS.cyan);
+      drawButton("RESTART SECTOR", W / 2, 432, COLORS.orange);
+      label("OR PRESS R", W / 2, 472, "#73889c", 9, "center");
     } else if (state.mode === "LEVEL_CLEAR") {
       overlayTitle(state.bannerTitle || "SECTOR CLEAR", state.bannerSub || "NEXT SECTOR READY", COLORS.green);
       drawButton(state.level === 4 ? "DEPLOY" : "CONTINUE", W / 2, 390, COLORS.green);
@@ -1030,6 +1074,7 @@
 
   function next() {
     if (state.mode === "MENU") { startGame(); return; }
+    if (state.mode === "LEVEL_SELECT") { startGame(state.selectedLevel); return; }
     if (state.mode === "PAUSED") { state.mode = "PLAYING"; return; }
     if (state.mode === "LEVEL_CLEAR") {
       if (state.banner > 0) return;
@@ -1037,7 +1082,8 @@
       state.mode = "PLAYING";
       return;
     }
-    if (state.mode === "GAMEOVER" || state.mode === "VICTORY") startGame();
+    if (state.mode === "GAMEOVER") { restartCurrentSector(); return; }
+    if (state.mode === "VICTORY") startGame();
   }
 
   function togglePause() {
@@ -1054,7 +1100,16 @@
     const key = event.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
     if (event.repeat && ["q", "e", "shift", " "].includes(key)) return;
+    if (state.mode === "LEVEL_SELECT") {
+      if (key === "arrowleft" || key === "a") state.selectedLevel = (state.selectedLevel + LEVELS.length - 1) % LEVELS.length;
+      if (key === "arrowright" || key === "d") state.selectedLevel = (state.selectedLevel + 1) % LEVELS.length;
+      if (key === "escape") state.mode = "MENU";
+      if (key === "enter") startGame(state.selectedLevel);
+      return;
+    }
     state.keys.add(key);
+    if (key === "l" && state.mode === "MENU") state.mode = "LEVEL_SELECT";
+    if (key === "r" && ["PLAYING", "PAUSED", "GAMEOVER"].includes(state.mode)) restartCurrentSector();
     if (key === "shift") useDash();
     if (key === "e") useEmp();
     if (key === "q") useShield();
@@ -1070,8 +1125,30 @@
   canvas.addEventListener("pointerdown", event => {
     const pos = pointerPosition(event); state.mouse.x = pos.x; state.mouse.y = pos.y;
     if (event.button === 0) {
-      if (state.mode !== "PLAYING") next();
-      else state.mouse.down = true;
+      if (state.mode === "LEVEL_SELECT") {
+        const cardsBottom = 350 + LEVEL_CARD_HEIGHT;
+        if (pos.y >= 350 && pos.y <= cardsBottom) {
+          const index = Math.floor((pos.x - LEVEL_CARD_START) / (LEVEL_CARD_WIDTH + LEVEL_CARD_GAP));
+          if (index >= 0 && index < LEVELS.length &&
+              pos.x <= LEVEL_CARD_START + index * (LEVEL_CARD_WIDTH + LEVEL_CARD_GAP) + LEVEL_CARD_WIDTH) {
+            state.selectedLevel = index;
+          }
+        } else if (pos.y >= 475 && pos.y <= 512) {
+          startGame(state.selectedLevel);
+        } else if (pos.y >= 520) {
+          state.mode = "MENU";
+        }
+      } else if (state.mode === "MENU" && pos.y >= 465) {
+        state.mode = "LEVEL_SELECT";
+      } else if (state.mode === "PAUSED" && pos.y >= 413 && pos.y <= 451) {
+        restartCurrentSector();
+      } else if (state.mode === "GAMEOVER") {
+        restartCurrentSector();
+      } else if (state.mode !== "PLAYING") {
+        next();
+      } else {
+        state.mouse.down = true;
+      }
     }
   });
   window.addEventListener("pointerup", () => { state.mouse.down = false; });
