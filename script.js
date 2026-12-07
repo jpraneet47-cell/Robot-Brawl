@@ -159,7 +159,7 @@
       r: data.r, hp: data.hp, maxHp: data.hp, speed: data.speed, color: data.color,
       score: data.score, hit: 0, stun: 0, shotCd: rand(1.1, 2.5), attackCd: 2.5,
       phase: rand(0, TAU), angle: 0, dead: false, targetTimer: 0, aiming: false,
-      overdriveStarted: false, shieldBroken: 0
+      overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0
     };
   }
 
@@ -504,9 +504,37 @@
       enemy.angle = Math.atan2(dy, dx);
       if (enemy.stun <= 0) {
         if (enemy.type === "drone") {
-          const dir = d > 230 ? 1 : d < 145 ? -1 : 0;
-          enemy.vx += (dx / d * enemy.speed * dir - dy / d * Math.sin(enemy.phase * 1.4) * 30) * dt;
-          enemy.vy += (dy / d * enemy.speed * dir + dx / d * Math.sin(enemy.phase * 1.4) * 30) * dt;
+          if (enemy.lungeState === "windup") {
+            enemy.lungeTimer -= dt;
+            if (enemy.lungeTimer <= 0) {
+              enemy.lungeState = "dash";
+              enemy.lungeTimer = .2;
+              enemy.vx = dx / d * 440;
+              enemy.vy = dy / d * 440;
+            }
+          } else if (enemy.lungeState === "dash") {
+            enemy.lungeTimer -= dt;
+            if (d < enemy.r + p.r + 8) {
+              hurtPlayer(12, enemy.x, enemy.y);
+              enemy.lungeState = "recovery";
+              enemy.lungeTimer = .8;
+            } else if (enemy.lungeTimer <= 0) {
+              enemy.lungeState = "recovery";
+              enemy.lungeTimer = .65;
+            }
+          } else if (enemy.lungeState === "recovery") {
+            enemy.lungeTimer -= dt;
+            if (enemy.lungeTimer <= 0) enemy.lungeState = "idle";
+          } else {
+            const dir = d > 230 ? 1 : d < 145 ? -1 : 0;
+            enemy.vx += (dx / d * enemy.speed * dir - dy / d * Math.sin(enemy.phase * 1.4) * 30) * dt;
+            enemy.vy += (dy / d * enemy.speed * dir + dx / d * Math.sin(enemy.phase * 1.4) * 30) * dt;
+            if (d > 48 && d < 240 && enemy.attackCd <= 0) {
+              enemy.lungeState = "windup";
+              enemy.lungeTimer = .65;
+              enemy.attackCd = 3.2;
+            }
+          }
           if (enemy.shotCd <= 0 && d < 390) { shootEnemy(enemy, enemy.angle, 220, 8, COLORS.orange, 4); enemy.shotCd = 2.6; }
         } else if (enemy.type === "brawler") {
           if (d > 75) { enemy.vx += dx / d * enemy.speed * dt; enemy.vy += dy / d * enemy.speed * dt; }
@@ -576,7 +604,7 @@
       }
       enemy.vx *= Math.pow(.035, dt);
       enemy.vy *= Math.pow(.035, dt);
-      const maxSpeed = enemy.speed * (enemy.type === "boss" ? 1.4 : 1.8);
+      const maxSpeed = enemy.lungeState === "dash" ? 500 : enemy.speed * (enemy.type === "boss" ? 1.4 : 1.8);
       const speed = Math.hypot(enemy.vx, enemy.vy);
       if (speed > maxSpeed) { enemy.vx = enemy.vx / speed * maxSpeed; enemy.vy = enemy.vy / speed * maxSpeed; }
       enemy.x += enemy.vx * dt; enemy.y += enemy.vy * dt;
@@ -804,6 +832,17 @@
 
   function drawEnemies() {
     for (const e of state.enemies) {
+      if (e.type === "drone" && e.lungeState === "windup") {
+        ctx.save();
+        ctx.globalAlpha = .35 + Math.sin(state.elapsed * 24) * .3;
+        ctx.strokeStyle = COLORS.orange;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(state.player.x, state.player.y);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (e.type === "sniper" && e.aiming) {
         ctx.save(); ctx.globalAlpha = .25 + Math.sin(state.elapsed * 18) * .16;
         ctx.strokeStyle = "#c5a5ff"; ctx.setLineDash([6, 6]); ctx.lineWidth = 1;
