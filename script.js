@@ -157,7 +157,8 @@
       r: data.r, hp: data.hp, maxHp: data.hp, speed: data.speed, color: data.color,
       score: data.score, hit: 0, stun: 0, shotCd: rand(1.1, 2.5), attackCd: 2.5,
       phase: rand(0, TAU), angle: 0, dead: false, targetTimer: 0, aiming: false,
-      overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0
+      overdriveStarted: false, shieldBroken: 0, lungeState: "idle", lungeTimer: 0,
+      knockbackTimer: 0, hazardBonusUsed: false
     };
   }
 
@@ -258,6 +259,7 @@
         enemy.vx += Math.cos(angle) * (260 + 180 * strength);
         enemy.vy += Math.sin(angle) * (260 + 180 * strength);
         enemy.stun = Math.max(enemy.stun, 1.1);
+        enemy.knockbackTimer = 1.5;
         if (enemy.type === "brawler") enemy.shieldBroken = 5;
         hurtEnemy(enemy, enemy.type === "boss" ? 22 : 34, COLORS.blue);
       }
@@ -453,7 +455,16 @@
           const beamDistance = Math.hypot(entity.x - hazard.x, entity.y - nearestY);
           if (beamDistance < entity.r + 6 && (entity === state.player || !entity.dead)) {
             if (entity === state.player) hurtPlayer(12 * dt, hazard.x, hazard.y);
-            else hurtEnemy(entity, 14 * dt, COLORS.yellow);
+            else {
+              hurtEnemy(entity, 14 * dt, COLORS.yellow);
+              if (entity.knockbackTimer > 0 && !entity.hazardBonusUsed) {
+                entity.hazardBonusUsed = true;
+                hurtEnemy(entity, 24, COLORS.cyan);
+                state.score += 75;
+                saveHighScore();
+                state.floaters.push({ x: entity.x, y: entity.y - 20, text: "+75 ARC BONUS", life: 1.1, color: COLORS.cyan });
+              }
+            }
           }
         }
       }
@@ -497,6 +508,8 @@
       enemy.hit = Math.max(0, enemy.hit - dt);
       enemy.stun = Math.max(0, enemy.stun - dt);
       enemy.shieldBroken = Math.max(0, enemy.shieldBroken - dt);
+      enemy.knockbackTimer = Math.max(0, enemy.knockbackTimer - dt);
+      if (enemy.knockbackTimer === 0) enemy.hazardBonusUsed = false;
       enemy.shotCd -= dt; enemy.attackCd -= dt;
       enemy.phase += dt;
       const dx = p.x - enemy.x; const dy = p.y - enemy.y;
@@ -659,6 +672,9 @@
       for (const enemy of state.enemies) {
         if (!enemy.dead && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.r + bullet.r) {
           const frontal = enemy.type === "brawler" && enemy.shieldBroken <= 0 && Math.abs(angleDiff(Math.atan2(bullet.y - enemy.y, bullet.x - enemy.x), enemy.angle)) < .8;
+          enemy.vx += bullet.vx * .16;
+          enemy.vy += bullet.vy * .16;
+          enemy.knockbackTimer = 1.5;
           hurtEnemy(enemy, frontal ? bullet.damage * .25 : bullet.damage, frontal ? COLORS.orange : COLORS.cyan);
           bullet.life = 0;
           break;
