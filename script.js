@@ -934,6 +934,7 @@
     drawParticles();
     drawFloaters();
     drawHud();
+    drawMinimap();
     if (state.flash > 0) {
       ctx.fillStyle = `rgba(255, 65, 88, ${state.flash * .24})`;
       ctx.fillRect(0, 0, W, H);
@@ -1317,6 +1318,30 @@
         ctx.strokeStyle = "#71404d"; ctx.strokeRect(x + .5, y + .5, width - 1, 6);
       }
     }
+  }
+
+  function drawMinimap() {
+    if (!state.player || !["PLAYING", "PAUSED"].includes(state.mode)) return;
+    const x = W - 127, y = 52, width = 84, height = 58;
+    const mapX = worldX => x + 4 + (worldX - 40) / (W - 80) * (width - 8);
+    const mapY = worldY => y + 4 + (worldY - 48) / (H - 76) * (height - 8);
+    ctx.save();
+    ctx.fillStyle = "rgba(5, 10, 16, .78)";
+    ctx.fillRect(x, y, width, height);
+    ctx.strokeStyle = "#456176";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + .5, y + .5, width - 1, height - 1);
+    ctx.fillStyle = COLORS.cyan;
+    ctx.fillRect(mapX(state.player.x) - 2, mapY(state.player.y) - 2, 4, 4);
+    for (const enemy of state.enemies) {
+      if (enemy.dead || enemy.spawnTimer > 0) continue;
+      ctx.fillStyle = enemy.type === "boss" ? COLORS.red : COLORS.orange;
+      const radius = enemy.type === "boss" ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(mapX(enemy.x), mapY(enemy.y), radius, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawAbility(key, name, cooldown, duration, x) {
