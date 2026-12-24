@@ -1247,6 +1247,17 @@
     ctx.textAlign = "center";
     ctx.fillText("MOVE", 90, H - 111);
     ctx.fillText("AIM / FIRE", W - 82, H - 111);
+    const abilities = [
+      { x: W - 205, label: "DASH" },
+      { x: W - 145, label: "EMP" },
+      { x: W - 85, label: "SHIELD" }
+    ];
+    for (const ability of abilities) {
+      ctx.beginPath();
+      ctx.arc(ability.x, H - 205, 22, 0, TAU);
+      ctx.stroke();
+      ctx.fillText(ability.label, ability.x, H - 202);
+    }
     if (state.touch.moveId !== null) {
       ctx.globalAlpha = .55;
       ctx.beginPath(); ctx.arc(state.touch.x, state.touch.y, 15, 0, TAU); ctx.stroke();
@@ -1558,6 +1569,12 @@
     const pos = pointerPosition(event); state.mouse.x = pos.x; state.mouse.y = pos.y;
     if (event.pointerType === "touch" && state.mode === "PLAYING") {
       canvas.setPointerCapture(event.pointerId);
+      if (pos.y >= H - 235 && pos.y <= H - 175 && pos.x >= W - 230) {
+        if (pos.x < W - 175) useDash();
+        else if (pos.x < W - 115) useEmp();
+        else useShield();
+        return;
+      }
       if (pos.x < W / 2 && state.touch.moveId === null) {
         state.touch.moveId = event.pointerId;
         state.touch.originX = pos.x;
