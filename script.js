@@ -49,7 +49,7 @@
   const state = {
     mode: "MENU", level: 0, selectedLevel: 0, wave: 0, time: 0, cause: "",
     player: null, enemies: [], bullets: [], enemyBullets: [], obstacles: [],
-    hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], portal: null,
+    hazards: [], particles: [], afterimages: [], floaters: [], empRings: [], pickups: [], portal: null,
     mouse: { x: W / 2 + 100, y: H / 2, down: false, inside: false },
     touch: { moveId: null, fireId: null, originX: 0, originY: 0, x: 0, y: 0, fireX: 0, fireY: 0, fireDown: false },
     gamepad: { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false },
@@ -132,6 +132,7 @@
     state.afterimages = [];
     state.floaters = [];
     state.empRings = [];
+    state.pickups = [];
     state.obstacles = makeObstacles(index);
     state.hazards = makeHazards(index);
     state.portal = null;
@@ -326,6 +327,9 @@
       state.score += points;
       saveHighScore();
       state.floaters.push({ x: enemy.x, y: enemy.y - 10, text: `+${points}${multiplier > 1 ? ` x${multiplier}` : ""}`, life: 1, color: COLORS.yellow });
+      if (enemy.type === "boss" || Math.random() < .28) {
+        state.pickups.push({ x: enemy.x, y: enemy.y, r: 9, heal: 20, life: 12, phase: rand(0, TAU) });
+      }
       burst(enemy.x, enemy.y, enemy.color, enemy.type === "boss" ? 44 : 15, enemy.type === "boss" ? 260 : 135);
       state.shake = Math.max(state.shake, enemy.type === "boss" ? 13 : 4);
       sound("explode");
@@ -376,6 +380,7 @@
       const settings = {
         shot: [520, 160, .07, "square", .035], dash: [180, 90, .15, "sawtooth", .05],
         emp: [110, 42, .38, "sine", .09], shield: [740, 330, .16, "triangle", .045],
+        pickup: [880, 1320, .12, "sine", .04],
         hit: [140, 70, .12, "sawtooth", .055], explode: [100, 35, .22, "triangle", .065],
         alarm: [430, 250, .55, "square", .055]
       }[kind];
@@ -414,6 +419,7 @@
     updateBullets(dt);
     updateEnemyBullets(dt);
     updateGravity(dt);
+    updatePickups(dt);
     updatePortal(dt);
     state.enemies = state.enemies.filter(e => !e.dead);
     if (!state.portal && state.enemies.length === 0) {
@@ -460,6 +466,23 @@
     state.afterimages = state.afterimages.filter(p => p.life > 0);
     for (const f of state.floaters) { f.life -= dt; f.y -= dt * 24; }
     state.floaters = state.floaters.filter(f => f.life > 0);
+  }
+
+  function updatePickups(dt) {
+    for (const pickup of state.pickups) {
+      pickup.life -= dt;
+      pickup.phase += dt * 3;
+      if (pickup.life <= 0 || state.player.hp >= state.player.maxHp) continue;
+      if (distance(pickup, state.player) < pickup.r + state.player.r) {
+        const restored = Math.min(pickup.heal, state.player.maxHp - state.player.hp);
+        state.player.hp += restored;
+        pickup.life = 0;
+        burst(pickup.x, pickup.y, COLORS.green, 12, 100);
+        state.floaters.push({ x: state.player.x, y: state.player.y - 22, text: `+${Math.ceil(restored)} HULL`, life: 1, color: COLORS.green });
+        sound("pickup");
+      }
+    }
+    state.pickups = state.pickups.filter(pickup => pickup.life > 0);
   }
 
   function updateObstacles(dt) {
@@ -904,6 +927,7 @@
     drawObstacles();
     drawAfterimages();
     drawBullets();
+    drawPickups();
     drawEnemies();
     drawPlayer();
     drawTouchControls();
@@ -953,6 +977,25 @@
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.radius * progress, 0, TAU);
       ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPickups() {
+    for (const pickup of state.pickups) {
+      ctx.save();
+      ctx.globalAlpha = pickup.life < 3 ? .45 + Math.sin(state.elapsed * 12) * .4 : 1;
+      ctx.translate(pickup.x, pickup.y + Math.sin(pickup.phase) * 3);
+      ctx.shadowColor = COLORS.green;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#17352b";
+      ctx.fillRect(-9, -9, 18, 18);
+      ctx.strokeStyle = COLORS.green;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-8, -8, 16, 16);
+      ctx.fillStyle = COLORS.green;
+      ctx.fillRect(-2, -6, 4, 12);
+      ctx.fillRect(-6, -2, 12, 4);
       ctx.restore();
     }
   }
