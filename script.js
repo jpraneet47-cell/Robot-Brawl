@@ -1269,6 +1269,9 @@
     label(`SECTOR ${String(state.level + 1).padStart(2, "0")}`, 50, 25, LEVELS[state.level].accent, 11);
     label(LEVELS[state.level].name, W / 2, 25, "#c4d2e1", 10, "center");
     label(`${Math.max(0, state.enemies.length)} HOSTILES`, W - 50, 25, state.enemies.length ? COLORS.orange : COLORS.green, 10, "right");
+    const totalWaves = LEVELS[state.level].waves.length;
+    const currentWave = Math.min(state.wave + 1, totalWaves);
+    label(`WAVE ${String(currentWave).padStart(2, "0")} / ${String(totalWaves).padStart(2, "0")}`, W - 50, 38, "#8da2b8", 8, "right");
 
     const hpX = 52, hpY = H - 53, hpW = 188;
     label("HULL", hpX, hpY - 9, "#91a5ba", 9);
