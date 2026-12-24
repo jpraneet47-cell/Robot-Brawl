@@ -1568,13 +1568,13 @@
   canvas.addEventListener("pointerdown", event => {
     const pos = pointerPosition(event); state.mouse.x = pos.x; state.mouse.y = pos.y;
     if (event.pointerType === "touch" && state.mode === "PLAYING") {
-      canvas.setPointerCapture(event.pointerId);
       if (pos.y >= H - 235 && pos.y <= H - 175 && pos.x >= W - 230) {
         if (pos.x < W - 175) useDash();
         else if (pos.x < W - 115) useEmp();
         else useShield();
         return;
       }
+      canvas.setPointerCapture(event.pointerId);
       if (pos.x < W / 2 && state.touch.moveId === null) {
         state.touch.moveId = event.pointerId;
         state.touch.originX = pos.x;
