@@ -15,7 +15,12 @@
         <span>ROBOT <b>BRAWL</b></span>
       </a>
       <div class="topline"><span class="live-dot"></span> ARENA SYSTEMS ONLINE</div>
-      <button id="mute-button" class="icon-button" type="button" aria-label="Toggle sound">SOUND <span id="mute-label">ON</span></button>
+      <div class="audio-controls">
+        <label class="volume-control" for="volume-slider">VOL
+          <input id="volume-slider" type="range" min="0" max="100" value="70" aria-label="Master volume">
+        </label>
+        <button id="mute-button" class="icon-button" type="button" aria-label="Toggle sound">SOUND <span id="mute-label">ON</span></button>
+      </div>
     </header>
 
     <section class="game-frame" aria-label="Robot Brawl game">

@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
   const muteButton = document.querySelector("#mute-button");
   const muteLabel = document.querySelector("#mute-label");
+  const volumeSlider = document.querySelector("#volume-slider");
   const W = canvas.width;
   const H = canvas.height;
   const TAU = Math.PI * 2;
@@ -18,6 +19,7 @@
   };
   const HIGH_SCORE_KEY = "robot-brawl-best-score";
   const AUDIO_PREF_KEY = "robot-brawl-muted";
+  const VOLUME_PREF_KEY = "robot-brawl-volume";
   function readBestScore() {
     try {
       const score = Number(window.localStorage.getItem(HIGH_SCORE_KEY));
@@ -33,6 +35,17 @@
     } catch (error) {
       console.warn("Unable to read the sound preference.", error);
       return false;
+    }
+  }
+  function readVolumePreference() {
+    try {
+      const saved = window.localStorage.getItem(VOLUME_PREF_KEY);
+      if (saved === null) return .7;
+      const volume = Number(saved);
+      return Number.isFinite(volume) ? clamp(volume, 0, 1) : .7;
+    } catch (error) {
+      console.warn("Unable to read the volume preference.", error);
+      return .7;
     }
   }
   const LEVELS = [
@@ -55,7 +68,7 @@
     gamepad: { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false },
     gamepadButtons: new Set(),
     keys: new Set(), shake: 0, flash: 0, banner: 0, bannerTitle: "", bannerSub: "",
-    gravityPhase: 0, muted: readMutedPreference(), audio: null, lastFrame: 0, elapsed: 0, score: 0,
+    gravityPhase: 0, muted: readMutedPreference(), volume: readVolumePreference(), audio: null, lastFrame: 0, elapsed: 0, score: 0,
     highScore: readBestScore(), combo: 0, comboTimer: 0
   };
 
@@ -65,6 +78,7 @@
   }
 
   updateMuteButton();
+  volumeSlider.value = String(Math.round(state.volume * 100));
 
   function saveHighScore() {
     if (state.score <= state.highScore) return;
@@ -368,7 +382,7 @@
   }
 
   function sound(kind) {
-    if (state.muted) return;
+    if (state.muted || state.volume === 0) return;
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
@@ -388,7 +402,7 @@
       osc.type = settings[3];
       osc.frequency.setValueAtTime(settings[0], now);
       osc.frequency.exponentialRampToValueAtTime(Math.max(settings[1], 1), now + settings[2]);
-      gain.gain.setValueAtTime(settings[4], now);
+      gain.gain.setValueAtTime(settings[4] * state.volume, now);
       gain.gain.exponentialRampToValueAtTime(.001, now + settings[2]);
       osc.connect(gain); gain.connect(audio.destination);
       osc.start(now); osc.stop(now + settings[2]);
@@ -1602,6 +1616,14 @@
       window.localStorage.setItem(AUDIO_PREF_KEY, String(state.muted));
     } catch (error) {
       console.warn("Unable to save the sound preference.", error);
+    }
+  });
+  volumeSlider.addEventListener("input", () => {
+    state.volume = Number(volumeSlider.value) / 100;
+    try {
+      window.localStorage.setItem(VOLUME_PREF_KEY, String(state.volume));
+    } catch (error) {
+      console.warn("Unable to save the volume preference.", error);
     }
   });
 

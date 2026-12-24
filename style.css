@@ -43,6 +43,9 @@ body::before {
 .live-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #5de6a0; box-shadow: 0 0 8px #5de6a0; }
 .icon-button { padding: 8px 10px; border: 1px solid #28394c; background: #0c131e; color: #9fb3ca; font: 600 9px "IBM Plex Mono", monospace; letter-spacing: 1px; cursor: pointer; }
 .icon-button span { color: #5de6e0; }
+.audio-controls { display: flex; align-items: center; gap: 8px; }
+.volume-control { display: flex; align-items: center; gap: 6px; color: #71849c; font: 600 8px "IBM Plex Mono", monospace; letter-spacing: 1px; }
+.volume-control input { width: 64px; accent-color: #5de6df; cursor: pointer; }
 .game-frame { position: relative; overflow: hidden; border: 1px solid #293d51; background: #09121c; box-shadow: 0 20px 70px #0008, 0 0 0 5px #0e1722, 0 0 50px #122c4430; }
 canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; touch-action: none; }
 .frame-corner { position: absolute; z-index: 1; width: 14px; height: 14px; border-color: #5de6e0; border-style: solid; opacity: .75; pointer-events: none; }
