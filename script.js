@@ -80,7 +80,8 @@
     return {
       x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14, angle: 0,
       hp: 100, maxHp: 100, fireCd: 0, dashCd: 0, dashTime: 0,
-      empCd: 0, shieldCd: 0, shieldTime: 0, invuln: 0, recoil: 0
+      empCd: 0, shieldCd: 0, shieldTime: 0, invuln: 0, recoil: 0,
+      dashHits: new Set()
     };
   }
 
@@ -269,6 +270,7 @@
     p.dashTime = .18;
     p.dashCd = 2.5;
     p.invuln = .34;
+    p.dashHits.clear();
     burst(p.x, p.y, COLORS.cyan, 12, 150);
     sound("dash");
   }
@@ -739,6 +741,16 @@
       if (speed > maxSpeed) { enemy.vx = enemy.vx / speed * maxSpeed; enemy.vy = enemy.vy / speed * maxSpeed; }
       enemy.x += enemy.vx * dt; enemy.y += enemy.vy * dt;
       resolveEntity(enemy);
+      if (p.dashTime > 0 && !p.dashHits.has(enemy) &&
+          distance(enemy, p) < enemy.r + p.r + 3) {
+        p.dashHits.add(enemy);
+        const dashAngle = Math.atan2(p.vy, p.vx);
+        enemy.vx += Math.cos(dashAngle) * 240;
+        enemy.vy += Math.sin(dashAngle) * 240;
+        enemy.knockbackTimer = 1.5;
+        hurtEnemy(enemy, 40, COLORS.cyan);
+        burst(enemy.x, enemy.y, COLORS.cyan, 12, 130);
+      }
       if (enemy.type === "brawler" && distance(enemy, p) < enemy.r + p.r) hurtPlayer(8 * dt, enemy.x, enemy.y);
     }
     for (let i = 0; i < state.enemies.length; i++) {
